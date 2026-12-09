@@ -1,106 +1,109 @@
-# Ndagani Agrovet POS — ACSC 332 CAT 1
+# Ndagani Agrovet POS
 
-A multi-module Java 25 desktop Point-of-Sale and Back-Office system built with **JavaFX 25**, **Swing**, **MariaDB JDBC**, and **Java RMI** for **Ndagani Agrovet**.
+Java 25 coursework desktop application for ACSC 332 CAT 1, with POS, Back Office, and Head Office RMI components built using JavaFX, Swing, MariaDB JDBC, and Java RMI.
 
-## Architecture Overview
+## Features
+
+- **JavaFX POS:** FXML login and checkout screens, product search, stock-aware cart validation, KES totals, and Cash/M-Pesa payment flows.
+- **Atomic checkout:** sale headers, historical sale-item prices, line totals, and stock decrements are committed together by `SalesDAOimpl.saveSale()`. Insufficient stock or another transaction error rolls the sale back.
+- **Authentication:** database-backed login with salted PBKDF2-HMAC-SHA256 password hashes and a 30-second lockout after three consecutive failed attempts.
+- **Swing Back Office:** product create, update, and delete screens, plus a date-based product sales report showing quantity sold and amount earned using historical sale-item totals.
+- **Background UI work:** JavaFX `Task` handles POS database work; Swing `SwingWorker` handles inventory and report work, including report progress and intermediate updates.
+- **RMI demonstration:** a separate Head Office server returns sample price updates and receives branch daily sales totals.
+
+## Architecture
 
 ```text
-+-----------------------------------------------------------------------+
-|                         CLIENT APPLICATIONS                           |
-|                                                                       |
-|  +-------------------------------+   +-----------------------------+  |
-|  |   JavaFX POS (PosApp/MVVM)    |   |  Swing Back-Office          |  |
-|  |   - login.fxml + LoginCtrl    |   |  (BackOfficeApp / JFrame)   |  |
-|  |   - pos.fxml + PosController  |   |  - GridBagLayout / Border   |  |
-|  |   - PosViewModel / Task       |   |  - JTable + Custom Render   |  |
-|  |   - Payment / Receipt         |   |  - SwingWorker + Progress   |  |
-|  +---------------+---------------+   +--------------+--------------+  |
-|                  |                                  |                 |
-|                  +----------------+-----------------+                 |
-|                                   |                                   |
-|                                   v                                   |
-|  +-----------------------------------------------------------------+  |
-|  |                 DAO & Security Layer (JDBC)                     |  |
-|  |  UserDAO / ProductDAO / SalesDAO (+ *DAOimpl, PreparedStatement)|  |
-|  |  Databaseconnection + PasswordUtil (PBKDF2-HMAC-SHA256)         |  |
-|  +--------------------------------+--------------------------------+  |
-+-----------------------------------|-----------------------------------+
-                                    | JDBC (localhost:3306)
-                                    v
-                       +-------------------------+
-                       |   MariaDB 11 (InnoDB)   |
-                       |   Database: ndagani_pos |
-                       |   Users, Products,      |
-                       |   Sales, Sale_Items     |
-                       +-------------------------+
+JavaFX POS (FXML + MVVM)                         Swing Back Office
+ LoginController / PosController                  BackOfficeApp
+ LoginViewModel / PosViewModel                    SwingWorker + JTable
+          |                                               |
+          +------------------ JDBC ----------------------+
+                              |
+                 MariaDB (Users, Products,
+                    Sales, Sale_Items)
 
-         Java RMI (TCP Port 1099, HeadOfficeService)
-  JavaFX POS (PosViewModel) <====================> HeadOfficeServer
-   - getPriceUpdates()                             (HeadOfficeServiceImpl)
-   - submitDailyTotal(branch, date, total)
+JavaFX POS <---------------- Java RMI ----------------> HeadOfficeServer
 ```
 
-## Package Structure
+### Package layout
 
-- `com.ndagani.pos.config` — `Databaseconnection` (loads `db.properties`) and `PasswordUtil` (PBKDF2-HMAC-SHA256 salted password hashing).
-- `com.ndagani.pos.model` — Domain POJOs (`User`, `Product`, `Sale`, `SaleItem`, and daily sales report projections).
-- `com.ndagani.pos.dao` — Interfaces (`UserDAO`, `ProductDAO`, `SalesDAO`), JDBC `PreparedStatement` implementations (`UserDAOimpl`, `ProductDAOimpl`, `SalesDAOimpl`), and `InsufficientStockException`.
-- `com.ndagani.pos.payment` — Abstract `Payment`, `CashPayment`, `MpesaPayment`, and immutable `Receipt`.
-- `com.ndagani.pos.viewmodel` — JavaFX MVVM layer (`LoginViewModel`, `PosViewModel`, `CartItem`).
-- `com.ndagani.pos.view` — JavaFX FXML screens, `LoginController`, `PosController`, `PosApp`, and `PosLauncher`.
-- `com.ndagani.pos.backoffice` — Swing `BackOfficeApp` (`JFrame`, `JMenuBar`, `GridBagLayout` inside `BorderLayout`, `JTable` custom renderers, `SwingWorker` + `JProgressBar`).
-- `com.ndagani.pos.rmi` — `HeadOfficeService` remote interface, `HeadOfficeServiceImpl`, `HeadOfficeServer`, and immutable `Serializable` `PriceUpdate`.
+- `com.ndagani.pos.view` — JavaFX application entry points and FXML controllers.
+- `com.ndagani.pos.viewmodel` — login and POS state, cart items, validation, and checkout orchestration.
+- `com.ndagani.pos.model` — users, products, sales, receipts, and report projections.
+- `com.ndagani.pos.payment` — polymorphic Cash and M-Pesa payment implementations.
+- `com.ndagani.pos.dao` — JDBC DAOs for users, products, and sales.
+- `com.ndagani.pos.backoffice` — Swing inventory UI and daily sales report worker.
+- `com.ndagani.pos.rmi` — Head Office RMI service and sample implementation.
+- `com.ndagani.pos.config` — database connection and password hashing utilities.
+- `src/main/resources/fxml/` and `src/main/resources/css/` — JavaFX layouts and styles.
 
-## Setup Instructions
+## Requirements
 
-### 1. Prerequisites
 - JDK 25
 - Maven 3.9+
 - MariaDB 11.x
 
-### 2. Database Configuration
-1. Replace the local database-user password placeholder in `schema.sql`, then run the script to create the `ndagani_pos` database, tables, sample products, and role accounts.
-2. Copy `src/main/resources/db.properties.example` to `src/main/resources/db.properties` and set `db.url`, `db.username`, and `db.password` to match your local MariaDB setup. The real `db.properties` is ignored by Git; never commit production credentials.
+## Database setup
 
-### 3. Build and Run Tests
+1. Copy the safe configuration template:
+
+   ```bash
+   cp src/main/resources/db.properties.example src/main/resources/db.properties
+   ```
+
+2. Edit the local `db.properties` values for your MariaDB URL, username, and password. The schema creates `agrovet@localhost` by default, so use that username and the same password unless you change the SQL setup. This file is ignored by Git; do not commit real credentials.
+3. In `schema.sql`, replace the database-user password placeholder with a local password that matches the `db.properties` setting. Review the script, then run it with an administrative MariaDB account:
+
+   ```bash
+   mariadb -u root -p < schema.sql
+   ```
+
+   The script creates the `ndagani_pos` database and required tables, inserts sample products, and seeds one account for each role if those usernames do not already exist. If the `agrovet` database user already exists, make sure its password matches the local properties file. The schema contains salted password hashes, not plaintext application passwords.
+
+`Databaseconnection` loads `/db.properties` from the application classpath. The repository includes only `db.properties.example`; the real local file is not tracked.
+
+## Build and test
+
 ```bash
 mvn test
 ```
 
-### 4. Running All Three Programs
-Build the classpath once (or run directly from VS Code's Java extension):
+DAO integration tests use the configured MariaDB database. They create temporary test fixtures and clean up those fixtures; they do not reset the database.
+
+## Run the applications
+
+### JavaFX POS
+
+```bash
+mvn javafx:run
+```
+
+The JavaFX Maven plugin launches `com.ndagani.pos.view.PosApp`, which opens the login screen. After authentication, POS features include product search, cart management, and checkout.
+
+### Swing Back Office
+
+Open it from the POS Back Office menu as an `ADMIN`, or launch it independently after compiling and creating a dependency classpath:
+
 ```bash
 mvn -q compile dependency:build-classpath -Dmdep.outputFile=/tmp/ndagani_cp.txt
+java -cp "target/classes:$(cat /tmp/ndagani_cp.txt)" com.ndagani.pos.backoffice.BackOfficeApp
 ```
 
-1. **Program 1 — Head Office RMI Server (Port 1099):**
-   ```bash
-   java -cp "target/classes:$(cat /tmp/ndagani_cp.txt)" com.ndagani.pos.rmi.HeadOfficeServer
-   ```
-2. **Program 2 — JavaFX Point of Sale (`PosApp`):**
-   ```bash
-   mvn javafx:run
-   ```
-   *(Or run `com.ndagani.pos.view.PosLauncher` from VS Code.)*
-3. **Program 3 — Swing Back-Office (`BackOfficeApp`):**
-   Can be opened from the POS **Back Office** menu when logged in as `ADMIN`, or launched standalone:
-   ```bash
-   java -cp "target/classes:$(cat /tmp/ndagani_cp.txt)" com.ndagani.pos.backoffice.BackOfficeApp
-   ```
+In the **Daily Sales Report** tab, enter a date in `YYYY-MM-DD` format and select **Load Daily Sales**. The report aggregates each product across all transactions for that date, using `Sale_Items.quantity` and historical `Sale_Items.line_total`; products without sales are omitted.
 
-### 5. Generating Javadocs
+### Head Office RMI server
+
+Start the server before choosing **Sync Head Office** from the POS:
+
 ```bash
-mvn javadoc:javadoc
+java -cp "target/classes:$(cat /tmp/ndagani_cp.txt)" com.ndagani.pos.rmi.HeadOfficeServer
 ```
 
-## Hibernate/JPA vs. Plain JDBC Comparison
+The server binds `HeadOfficeService` on RMI port `1099`. This coursework implementation provides sample price updates and logs submitted daily totals in memory; it is a demonstration service, not a production head-office database.
 
-This project intentionally uses **plain JDBC** with the DAO pattern rather than **Hibernate/JPA**. Understanding the trade-offs is key for the architecture defense:
+## Project resources
 
-| Aspect | Plain JDBC (Used Here) | Hibernate / JPA (ORM) |
-|---|---|---|
-| **Control over SQL** | Full, explicit SQL in `PreparedStatement` (e.g., `SELECT ... FOR UPDATE`, atomic conditional `UPDATE`, custom `GROUP BY` daily report). | JPQL/Criteria generates SQL automatically; fine-tuning locking or bulk queries still requires native SQL or hints. |
-| **Transaction Management** | Explicit `conn.setAutoCommit(false)`, `conn.commit()`, and `conn.rollback()` in `SalesDAOimpl.saveSale()`. | Managed declaratively via `EntityTransaction` or `@Transactional` with dirty-checking and persistence context caching. |
-| **Boilerplate & Mapping** | Requires manual `ResultSet` mapping (`mapProduct`, `mapUser`) and explicit resource closing (`try-with-resources`). | Eliminates manual `ResultSet` mapping using `@Entity`, `@Column`, `@ManyToOne` annotations. |
-| **Dependencies & Footprint** | Zero extra runtime frameworks beyond `mariadb-java-client` — fast startup and easy to trace line by line. | Pulls in Hibernate core, bytecode enhancement/proxies, Jakarta Persistence API, and configuration (`persistence.xml`). |
-| **When to Choose Each** | Best for learning core relational/transaction mechanics, small desktop apps, and performance-critical SQL paths. | Best for large enterprise systems with dozens of interconnected entities, complex object graphs, and frequent schema evolution. |
+- `schema.sql` — MariaDB schema and idempotent sample product/user seeding statements.
+- `src/main/resources/db.properties.example` — placeholder database connection settings.
+- `pom.xml` — Java 25 compiler, JavaFX 25.0.1, MariaDB JDBC driver, JUnit 5, and JavaFX launcher configuration.
