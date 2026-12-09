@@ -1,0 +1,36 @@
+# Maven build output
+/target/
+*.class
+
+# Local IDE settings
+.idea/
+.vscode/
+
+# Logs and local database exports/backups
+*.log
+*.sql.bak
+*.sql.gz
+*.sql~
+*backup*.sql
+*.dump
+*.backup
+*.bak
+backups/
+*.db
+*.sqlite
+*.sqlite3
+
+# Local credentials and secret material
+db.properties
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.jks
+*.keystore
+secrets.*
+secrets/
+credentials.*
+credentials/

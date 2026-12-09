@@ -1,27 +1,41 @@
+
 package com.ndagani.pos.config;
 
+import java.io.IOException;
+import java.io.InputStream;
 import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.SQLException;
+import java.util.Properties;
 
 public class Databaseconnection {
 
-    private static final String URL = System.getenv("DB_URL");
-    private static final String USERNAME = System.getenv("DB_USERNAME");
-    private static final String PASSWORD = System.getenv("DB_PASSWORD");
+    private static final Properties properties = new Properties();
+
+    static {
+        try (InputStream input = Databaseconnection.class
+                .getResourceAsStream("/db.properties")) {
+
+            if (input == null) {
+                throw new RuntimeException("db.properties file not found");
+            }
+
+            properties.load(input);
+
+        } catch (IOException e) {
+            throw new RuntimeException("Could not load database configuration", e);
+        }
+    }
 
     private Databaseconnection() {
-        // Prevent object instantiation.
+        // Prevents creating objects of this utility class.
     }
 
     public static Connection getConnection() throws SQLException {
+        String url = properties.getProperty("db.url");
+        String username = properties.getProperty("db.username");
+        String password = properties.getProperty("db.password");
 
-        if (URL == null || USERNAME == null || PASSWORD == null) {
-            throw new SQLException(
-                "Database environment variables are not configured.please set DB_URL, DB_USERNAME, and DB_PASSWORD in your environment."
-            );
-        }
-
-        return DriverManager.getConnection(URL, USERNAME, PASSWORD);
+        return DriverManager.getConnection(url, username, password);
     }
 }

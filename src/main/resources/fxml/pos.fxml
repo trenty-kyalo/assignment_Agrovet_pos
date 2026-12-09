@@ -1,0 +1,155 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.control.Button?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.control.ListView?>
+<?import javafx.scene.control.Menu?>
+<?import javafx.scene.control.MenuBar?>
+<?import javafx.scene.control.MenuItem?>
+<?import javafx.scene.control.ProgressIndicator?>
+<?import javafx.scene.control.RadioButton?>
+<?import javafx.scene.control.Separator?>
+<?import javafx.scene.control.SplitPane?>
+<?import javafx.scene.control.TableColumn?>
+<?import javafx.scene.control.TableView?>
+<?import javafx.scene.control.TextField?>
+<?import javafx.scene.control.ToggleGroup?>
+<?import javafx.scene.layout.BorderPane?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.Priority?>
+<?import javafx.scene.layout.Region?>
+<?import javafx.scene.layout.VBox?>
+
+<BorderPane xmlns="http://javafx.com/javafx/21"
+            xmlns:fx="http://javafx.com/fxml/1"
+            fx:controller="com.ndagani.pos.view.PosController"
+            prefWidth="1080" prefHeight="680">
+
+    <top>
+        <VBox>
+            <MenuBar fx:id="menuBar">
+                <Menu text="File">
+                    <MenuItem text="Refresh Products" onAction="#handleRefreshProducts"/>
+                    <MenuItem text="Logout / Switch User" onAction="#handleLogout"/>
+                    <MenuItem text="Exit" onAction="#handleExit"/>
+                </Menu>
+                <Menu fx:id="backOfficeMenu" text="Back Office">
+                    <MenuItem fx:id="openBackOfficeItem" text="Open Back-Office Manager" onAction="#handleOpenBackOffice"/>
+                </Menu>
+                <Menu fx:id="syncMenu" text="Sync">
+                    <MenuItem fx:id="syncHeadOfficeItem" text="Sync with Head Office (RMI)" onAction="#handleSyncHeadOffice"/>
+                </Menu>
+            </MenuBar>
+
+            <HBox styleClass="header-bar" alignment="CENTER_LEFT" spacing="12">
+                <Label text="Ndagani Agrovet — Point of Sale" styleClass="header-title"/>
+                <Region HBox.hgrow="ALWAYS"/>
+                <Button fx:id="openBackOfficeButton"
+                        text="Back Office"
+                        onAction="#handleOpenBackOffice"
+                        styleClass="header-action-button"
+                        visible="false"
+                        managed="false"/>
+                <Button fx:id="syncHeadOfficeButton"
+                        text="Sync Head Office"
+                        onAction="#handleSyncHeadOffice"
+                        styleClass="header-action-button"
+                        visible="false"
+                        managed="false"/>
+                <Label fx:id="userBadgeLabel" text="User: -" styleClass="header-subtitle"/>
+            </HBox>
+        </VBox>
+    </top>
+
+    <center>
+        <SplitPane dividerPositions="0.45">
+            <padding>
+                <Insets top="10" right="10" bottom="10" left="10"/>
+            </padding>
+
+            <!-- Left pane: Product Search and Product ListView -->
+            <VBox spacing="10" styleClass="card-pane">
+                <Label text="Product Catalog" style="-fx-font-size: 15px; -fx-font-weight: bold;"/>
+
+                <HBox spacing="8">
+                    <TextField fx:id="searchField"
+                               promptText="Search by product name or category..."
+                               HBox.hgrow="ALWAYS"
+                               onAction="#handleSearch"/>
+                    <Button text="Search" onAction="#handleSearch" styleClass="primary-button"/>
+                    <Button text="All" onAction="#handleShowAll"/>
+                </HBox>
+
+                <ListView fx:id="productListView" VBox.vgrow="ALWAYS"/>
+
+                <Separator/>
+
+                <VBox spacing="6">
+                    <HBox spacing="8" alignment="CENTER_LEFT">
+                        <Label text="Quantity:"/>
+                        <TextField fx:id="quantityField"
+                                   promptText="Positive whole number"
+                                   prefWidth="140"/>
+                        <Button fx:id="addToCartButton"
+                                text="Add to Cart"
+                                onAction="#handleAddToCart"
+                                styleClass="primary-button"/>
+                    </HBox>
+                    <Label fx:id="quantityValidationLabel" styleClass="error-label" wrapText="true"/>
+                </VBox>
+            </VBox>
+
+            <!-- Right pane: Cart TableView, Total Label, and Payment/Checkout -->
+            <VBox spacing="10" styleClass="card-pane">
+                <Label text="Current Sale Cart" style="-fx-font-size: 15px; -fx-font-weight: bold;"/>
+
+                <TableView fx:id="cartTableView" VBox.vgrow="ALWAYS">
+                    <columns>
+                        <TableColumn fx:id="colProductName" text="Product" prefWidth="210"/>
+                        <TableColumn fx:id="colUnitPrice" text="Unit Price (KES)" prefWidth="115"/>
+                        <TableColumn fx:id="colQuantity" text="Qty" prefWidth="65"/>
+                        <TableColumn fx:id="colLineTotal" text="Line Total (KES)" prefWidth="125"/>
+                    </columns>
+                </TableView>
+
+                <HBox spacing="8" alignment="CENTER_LEFT">
+                    <Button fx:id="removeSelectedButton" text="Remove Selected" onAction="#handleRemoveSelected"/>
+                    <Button fx:id="clearCartButton" text="Clear Cart" onAction="#handleClearCart" styleClass="danger-button"/>
+                    <Region HBox.hgrow="ALWAYS"/>
+                    <Label fx:id="totalLabel" text="Total: KES 0.00" styleClass="total-label"/>
+                </HBox>
+
+                <Separator/>
+
+                <VBox spacing="8">
+                    <Label text="Payment Method" style="-fx-font-weight: bold;"/>
+                    <HBox spacing="16">
+                        <fx:define>
+                            <ToggleGroup fx:id="paymentToggleGroup"/>
+                        </fx:define>
+                        <RadioButton fx:id="cashRadio" text="Cash" toggleGroup="$paymentToggleGroup" selected="true"/>
+                        <RadioButton fx:id="mpesaRadio" text="M-Pesa" toggleGroup="$paymentToggleGroup"/>
+                    </HBox>
+
+                    <HBox spacing="10" alignment="CENTER_LEFT">
+                        <Label fx:id="paymentInputLabel" text="Cash Tendered (KES):" prefWidth="160"/>
+                        <TextField fx:id="paymentInputField" promptText="e.g. 5000" HBox.hgrow="ALWAYS"/>
+                        <Button fx:id="checkoutButton"
+                                text="Checkout"
+                                onAction="#handleCheckout"
+                                styleClass="primary-button"
+                                prefWidth="130"/>
+                    </HBox>
+                </VBox>
+            </VBox>
+        </SplitPane>
+    </center>
+
+    <bottom>
+        <HBox spacing="10" alignment="CENTER_LEFT" style="-fx-padding: 8 14 8 14; -fx-background-color: #e9efe9;">
+            <ProgressIndicator fx:id="progressIndicator" prefWidth="26" prefHeight="26" visible="false" managed="false"/>
+            <Label fx:id="statusLabel" text="Ready" styleClass="status-label"/>
+        </HBox>
+    </bottom>
+</BorderPane>
